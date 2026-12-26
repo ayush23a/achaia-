@@ -4,12 +4,16 @@ import { AnimatePresence, motion as Motion, useReducedMotion } from "framer-moti
 import { DotLottieReact } from "@lottiefiles/dotlottie-react";
 import {
   Bot,
+  Calendar,
   CalendarCheck,
   CheckCircle2,
   Clock,
+  FileText,
+  Layers,
   Loader2,
   RotateCcw,
   Send,
+  Sparkles,
   Square,
   X,
 } from "lucide-react";
@@ -20,11 +24,14 @@ const STORAGE_KEY = "achaia-agent-session-v1";
 const TEASER_STORAGE_KEY = "achaia-agent-teaser-dismissed-v1";
 const LAUNCHER_LOTTIE_SRC = "/team-assets/Voice%20Assistant%20%20Ai%20Chatbot.lottie";
 
+const WELCOME_MESSAGE =
+  "Hi — I'm Achaian. Ask me about our Shopify, ERP, mobile app, or AI automation engineering, share your project scope, or schedule a discovery call directly here.";
+
 const QUICK_PROMPTS = [
-  "What services does Achaia Labs offer?",
-  "I want to submit a project proposal",
-  "Book a discovery call this week",
-  "How do you handle AI workflow automation?",
+  { label: "What services does Achaia Labs offer?", icon: Layers },
+  { label: "I want to submit a project proposal", icon: FileText },
+  { label: "Book a discovery call this week", icon: Calendar },
+  { label: "How do you handle AI workflow automation?", icon: Sparkles },
 ];
 
 function createSessionId() {
@@ -280,8 +287,7 @@ const AchaiaAgentWidget = () => {
     {
       id: "welcome",
       role: "assistant",
-      content:
-        "Hi — I'm the Achaia Labs Assistant. Ask me about our Shopify, ERP, mobile app, or AI automation engineering, share your project scope, or schedule a discovery call directly here.",
+      content: WELCOME_MESSAGE,
       slots: null,
       booking: null,
       leadSaved: false,
@@ -312,7 +318,19 @@ const AchaiaAgentWidget = () => {
   const pointerStartedOutsideRef = useRef(false);
   const dotLottieRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const textareaRef = useRef(null);
   const abortControllerRef = useRef(null);
+
+  // Auto-size composer textarea cleanly with no scrollbar on short input
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const maxHeight = 112;
+    const nextHeight = Math.min(el.scrollHeight, maxHeight);
+    el.style.height = `${Math.max(44, nextHeight)}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
+  }, [input, isOpen]);
 
   // Restore lightweight session history from sessionStorage
   useEffect(() => {
@@ -322,7 +340,11 @@ const AchaiaAgentWidget = () => {
         const parsed = JSON.parse(saved);
         if (parsed?.sessionId && Array.isArray(parsed?.messages) && parsed.messages.length > 0) {
           setSessionId(parsed.sessionId);
-          setMessages(parsed.messages);
+          setMessages(
+            parsed.messages.map((m) =>
+              m?.id === "welcome" ? { ...m, content: WELCOME_MESSAGE } : m
+            )
+          );
           if (parsed.stateToken) setStateToken(parsed.stateToken);
           if (parsed.agentState) setAgentState(parsed.agentState);
         }
@@ -417,6 +439,33 @@ const AchaiaAgentWidget = () => {
   }, [isOpen]);
 
   useEffect(() => {
+    if (!isOpen) return undefined;
+    const mq = window.matchMedia?.("(max-width: 639px)");
+    const prevOverflow = document.body.style.overflow;
+    const prevOverscroll = document.body.style.overscrollBehavior;
+
+    const applyLock = (isMobile) => {
+      if (isMobile) {
+        document.body.style.overflow = "hidden";
+        document.body.style.overscrollBehavior = "none";
+      } else {
+        document.body.style.overflow = prevOverflow;
+        document.body.style.overscrollBehavior = prevOverscroll;
+      }
+    };
+
+    applyLock(Boolean(mq?.matches));
+    const onChange = (e) => applyLock(e.matches);
+    mq?.addEventListener?.("change", onChange);
+
+    return () => {
+      mq?.removeEventListener?.("change", onChange);
+      document.body.style.overflow = prevOverflow;
+      document.body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
@@ -438,8 +487,7 @@ const AchaiaAgentWidget = () => {
       {
         id: "welcome",
         role: "assistant",
-        content:
-          "Hi — I'm the Achaia Labs Assistant. Ask me about our Shopify, ERP, mobile app, or AI automation engineering, share your project scope, or schedule a discovery call directly here.",
+        content: WELCOME_MESSAGE,
         slots: null,
         booking: null,
         leadSaved: false,
@@ -639,24 +687,40 @@ const AchaiaAgentWidget = () => {
   const hasStartedChat = messages.length > 1;
 
   return (
-    <div ref={widgetRef} className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 font-sans">
+    <div
+      ref={widgetRef}
+      className={
+        isOpen
+          ? "fixed inset-0 z-[80] sm:inset-auto sm:bottom-5 sm:right-5 sm:z-50 font-sans"
+          : "fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 font-sans"
+      }
+    >
       {/* ── Expanded Chat Panel ── */}
       {isOpen && (
         <div
           role="dialog"
-          aria-label="Achaia Labs AI Assistant"
-          className="mb-3 w-[380px] sm:w-[410px] max-w-[calc(100vw-24px)] h-[min(560px,calc(100dvh-96px))] sm:h-[580px] sm:max-h-[calc(100vh-105px)] rounded-3xl bg-[#141417] border border-[#2E2E36] shadow-[0_24px_70px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden text-[#F5F5F3]"
+          aria-modal="true"
+          aria-label="Ask Achaian"
+          className="w-full h-[100dvh] rounded-none border-0 bg-[#141417] flex flex-col overflow-hidden text-[#F5F5F3] sm:mb-3 sm:w-[410px] sm:h-[580px] sm:max-h-[calc(100vh-105px)] sm:rounded-3xl sm:border sm:border-[#2E2E36] sm:shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
         >
           {/* Header */}
-          <div className="px-5 py-4 bg-[#19191E] border-b border-[#2A2A32] flex items-center justify-between gap-3 shrink-0">
+          <div className="px-4 pt-[max(0.875rem,env(safe-area-inset-top))] pb-3.5 sm:px-5 sm:py-4 bg-[#19191E] border-b border-[#2A2A32] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#315EFB]/15 border border-[#315EFB]/40 flex items-center justify-center text-[#315EFB] shrink-0">
+              <Motion.div
+                whileHover={prefersReducedMotion ? undefined : { rotate: -6, scale: 1.05 }}
+                transition={{ type: "spring", stiffness: 360, damping: 18 }}
+                className="relative w-9 h-9 rounded-xl bg-[#315EFB]/15 border border-[#315EFB]/45 flex items-center justify-center text-[#5D82FF] shrink-0"
+              >
                 <Bot className="w-5 h-5" />
-              </div>
+                <span
+                  aria-hidden="true"
+                  className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#19191E]"
+                />
+              </Motion.div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-semibold text-white truncate">
-                    Achaia Assistant
+                    Ask Achaian
                   </p>
                   <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#24242C] border border-[#33333E] text-[#A6B8FF]">
                     {PHASE_LABELS[agentState?.phase] || "Ready"}
@@ -674,27 +738,30 @@ const AchaiaAgentWidget = () => {
                 onClick={resetConversation}
                 title="Start new conversation"
                 aria-label="Reset conversation"
-                className="p-2 rounded-xl text-[#8A8A96] hover:text-white hover:bg-[#25252D] transition-colors"
+                className="p-2.5 sm:p-2 rounded-xl text-[#8A8A96] hover:text-white hover:bg-[#25252D] transition-colors"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                title="Close assistant"
-                aria-label="Close assistant"
-                className="p-2 rounded-xl text-[#8A8A96] hover:text-white hover:bg-[#25252D] transition-colors"
+                title="Close Ask Achaian"
+                aria-label="Close Ask Achaian"
+                className="p-2.5 sm:p-2 rounded-xl text-[#8A8A96] hover:text-white hover:bg-[#25252D] transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5 sm:w-4 sm:h-4" />
               </button>
             </div>
           </div>
 
           {/* Messages Feed */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
             {messages.map((msg) => (
-              <div
+              <Motion.div
                 key={msg.id}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, ease: "easeOut" }}
                 className={`flex flex-col ${
                   msg.role === "user" ? "items-end" : "items-start"
                 }`}
@@ -784,7 +851,7 @@ const AchaiaAgentWidget = () => {
                     )}
                   </div>
                 )}
-              </div>
+              </Motion.div>
             ))}
 
             {/* Inline Quick Details Capture before Slot Booking */}
@@ -860,21 +927,27 @@ const AchaiaAgentWidget = () => {
 
             {/* Quick Prompt Starters */}
             {!hasStartedChat && !isStreaming && (
-              <div className="pt-1 space-y-1.5">
+              <div className="pt-1 space-y-2">
                 <p className="text-[11px] font-mono uppercase tracking-wider text-[#6F6F7A] px-1">
-                  Suggested topics
+                  Try asking Achaian
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_PROMPTS.map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      onClick={() => sendMessage(q)}
-                      className="text-left text-[11px] px-3 py-1.5 rounded-full bg-[#1C1C22] hover:bg-[#25252E] border border-[#2E2E38] text-[#C8C8D0] hover:text-white transition-colors"
-                    >
-                      {q}
-                    </button>
-                  ))}
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_PROMPTS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Motion.button
+                        key={item.label}
+                        type="button"
+                        whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+                        whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                        onClick={() => sendMessage(item.label)}
+                        className="inline-flex items-center gap-1.5 text-left text-[12px] sm:text-[11.5px] px-3 py-2 rounded-2xl bg-[#1C1C22] hover:bg-[#232636] border border-[#2E2E38] hover:border-[#315EFB]/55 text-[#D4D4DC] hover:text-white transition-colors"
+                      >
+                        <Icon className="w-3.5 h-3.5 text-[#6B8FFF] shrink-0" />
+                        <span>{item.label}</span>
+                      </Motion.button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -903,47 +976,58 @@ const AchaiaAgentWidget = () => {
               e.preventDefault();
               sendMessage();
             }}
-            className="p-3 bg-[#18181D] border-t border-[#2A2A32] flex items-end gap-2 shrink-0"
+            className="px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-3 bg-[#18181D] border-t border-[#2A2A32] shrink-0"
           >
-            <textarea
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  sendMessage();
-                }
-              }}
-              placeholder="Ask about services, proposals, or book a call..."
-              maxLength={AGENT_LIMITS.MAX_MESSAGE_LENGTH}
-              className="flex-1 resize-none rounded-2xl bg-[#111114] border border-[#2D2D36] px-3.5 py-2.5 text-xs sm:text-[13px] text-white placeholder-[#6B6B76] focus:outline-none focus:border-[#315EFB] max-h-24"
-            />
-            {isStreaming ? (
-              <button
-                type="button"
-                onClick={() => abortControllerRef.current?.abort()}
-                aria-label="Stop response"
-                className="p-2.5 rounded-2xl bg-[#272730] hover:bg-[#32323E] text-white transition-colors shrink-0"
-              >
-                <Square className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                disabled={!input.trim()}
-                aria-label="Send message"
-                className="p-2.5 rounded-2xl bg-[#315EFB] hover:bg-[#254EDB] disabled:opacity-40 disabled:hover:bg-[#315EFB] text-white transition-colors shrink-0"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            )}
+            <div className="flex items-end gap-2 rounded-2xl bg-[#111114] border border-[#2D2D36] px-3 py-1.5 transition-all focus-within:border-[#315EFB] focus-within:shadow-[0_0_0_3px_rgba(49,94,251,0.16)]">
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                  }
+                }}
+                placeholder="Ask Achaian anything..."
+                maxLength={AGENT_LIMITS.MAX_MESSAGE_LENGTH}
+                className="flex-1 resize-none overflow-y-hidden bg-transparent px-1 py-2.5 text-base sm:text-[13px] leading-5 text-white placeholder-[#6F6F7C] focus:outline-none min-h-[44px] max-h-[112px]"
+              />
+              {isStreaming ? (
+                <Motion.button
+                  type="button"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
+                  onClick={() => abortControllerRef.current?.abort()}
+                  aria-label="Stop response"
+                  className="mb-1 p-2.5 rounded-xl bg-[#272730] hover:bg-[#32323E] text-white transition-colors shrink-0"
+                >
+                  <Square className="w-4 h-4" />
+                </Motion.button>
+              ) : (
+                <Motion.button
+                  type="submit"
+                  whileTap={prefersReducedMotion || !input.trim() ? undefined : { scale: 0.92 }}
+                  disabled={!input.trim()}
+                  aria-label="Send message to Achaian"
+                  className="mb-1 p-2.5 rounded-xl bg-[#315EFB] hover:bg-[#254EDB] disabled:opacity-35 disabled:hover:bg-[#315EFB] text-white shadow-[0_6px_18px_rgba(49,94,251,0.32)] disabled:shadow-none transition-all shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                </Motion.button>
+              )}
+            </div>
           </form>
         </div>
       )}
 
       {/* ── Floating Launcher & Emerging Teaser Callout ── */}
-      <div className="flex items-center justify-end gap-2 sm:gap-3">
+      <div
+        className={
+          isOpen
+            ? "hidden sm:flex items-center justify-end gap-2 sm:gap-3"
+            : "flex items-center justify-end gap-2 sm:gap-3"
+        }
+      >
         <AnimatePresence>
           {!isOpen && teaserReady && !teaserDismissed && !hasStartedChat && (
             <Motion.div
@@ -992,7 +1076,7 @@ const AchaiaAgentWidget = () => {
               >
                 <p className="text-[11px] font-medium text-[#8FA8FF] flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                  <span>Hey there 👋</span>
+                  <span>Hey, I&apos;m Achaian 👋</span>
                 </p>
                 <p className="mt-0.5 text-xs sm:text-[13px] font-semibold text-white leading-snug group-hover:text-[#B9C8FF] transition-colors">
                   Wanna grow your business?
@@ -1015,8 +1099,8 @@ const AchaiaAgentWidget = () => {
           <Motion.button
             type="button"
             onClick={() => setIsOpen(false)}
-            title="Close Achaia Assistant"
-            aria-label="Close Achaia Assistant"
+            title="Close Ask Achaian"
+            aria-label="Close Ask Achaian"
             aria-hidden={!isOpen}
             tabIndex={isOpen ? 0 : -1}
             initial={false}
@@ -1051,8 +1135,8 @@ const AchaiaAgentWidget = () => {
               dismissTeaser();
               setIsOpen(true);
             }}
-            title="Ask Achaia AI"
-            aria-label="Open Achaia Assistant"
+            title="Ask Achaian"
+            aria-label="Open Ask Achaian"
             aria-hidden={isOpen}
             tabIndex={isOpen ? -1 : 0}
             initial={false}
