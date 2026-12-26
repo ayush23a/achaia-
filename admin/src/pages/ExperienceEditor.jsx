@@ -862,6 +862,27 @@ export default function ExperienceEditor() {
               </div>
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-[#141416] mb-1.5">
+                  Optional Full-Card Pop-up Image URL (replaces text card in Centered Pop-up mode)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={greeting.cardImageUrl || ""}
+                    onChange={(e) => updateGreeting({ cardImageUrl: e.target.value })}
+                    placeholder="/experience-assets/achaia-xmas-greeting-card.jpg"
+                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-[#E6E6E9] text-sm text-[#141416]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAssetModalTarget("greeting-card-image")}
+                    className="px-3 py-2 rounded-xl border border-[#E6E6E9] hover:bg-[#F4F4F5] text-xs font-medium text-[#141416] shrink-0"
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-[#141416] mb-1.5">
                   Optional Pop-up Header Banner Image URL (16:9 SVG/PNG/WebP)
                 </label>
                 <div className="flex gap-2">
@@ -1208,6 +1229,8 @@ export default function ExperienceEditor() {
             ? greeting.doodleUrl || ""
             : assetModalTarget === "greeting-banner"
             ? greeting.bannerUrl || ""
+            : assetModalTarget === "greeting-card-image"
+            ? greeting.cardImageUrl || ""
             : effects.find((e) => e.id === assetModalTarget)?.assetUrl || ""
         }
         onSelect={(asset) => {
@@ -1217,6 +1240,8 @@ export default function ExperienceEditor() {
             updateGreeting({ doodleUrl: asset.public_url });
           } else if (assetModalTarget === "greeting-banner") {
             updateGreeting({ bannerUrl: asset.public_url });
+          } else if (assetModalTarget === "greeting-card-image") {
+            updateGreeting({ cardImageUrl: asset.public_url });
           } else if (assetModalTarget) {
             updateEffect(assetModalTarget, {
               assetUrl: asset.public_url,

@@ -101,6 +101,7 @@ values (
       'badge', 'Achaia Labs Holiday Doodle · 2026',
       'doodleUrl', '/experience-assets/achaia-xmas-doodle-tree.svg',
       'bannerUrl', '/experience-assets/achaia-xmas-card-banner.svg',
+      'cardImageUrl', '/experience-assets/achaia-xmas-greeting-card.jpg',
       'headline', 'Merry Christmas from Achaia Labs.',
       'message', 'Wishing you warmth, joy, and remarkable software in the year ahead.',
       'ctaLabel', 'Build With Us',
